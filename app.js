@@ -280,13 +280,17 @@
     const response=$("ai-result").value.trim();
     if(!response){toast("Paste ChatGPT's response first.");return;}
     if(aiDraftTask==="reader_analysis"){toast("Reader analysis is a report; copy it or save it in your notes.");return;}
-    if(aiDraftTask==="outline")$("outline").value=response;
-    else if(aiDraftTask==="chapter")$("manuscript-body").value=[$("manuscript-body").value.trim(),response].filter(Boolean).join("\n\n");
-    else if(aiDraftTask==="edit")$("manuscript-body").value=response;
-    else if(aiDraftTask==="description")$("description").value=response;
-    else if(aiDraftTask==="keywords")$("keywords").value=response;
-    ["manuscript-body","outline","description","keywords"].forEach(id=>$(id)?.dispatchEvent(new Event("input",{bubbles:true})));
-    saveDraft(false);saveMetadata();toast("Reviewed text inserted. Check it before publishing.");
+    let destination="outline";
+    if(aiDraftTask==="outline"){destination="outline";$("outline").value=response;}
+    else if(aiDraftTask==="chapter"){destination="manuscript-body";$("manuscript-body").value=[$("manuscript-body").value.trim(),response].filter(Boolean).join("\n\n");}
+    else if(aiDraftTask==="edit"){destination="manuscript-body";$("manuscript-body").value=response;}
+    else if(aiDraftTask==="description"){destination="description";$("description").value=response;}
+    else if(aiDraftTask==="keywords"){destination="keywords";$("keywords").value=response;}
+    [destination].forEach(id=>$(id)?.dispatchEvent(new Event("input",{bubbles:true})));
+    saveDraft(false);saveMetadata();
+    showView("studio");
+    setTimeout(()=>{$(destination)?.scrollIntoView({behavior:"smooth",block:"center"});$(destination)?.focus();},100);
+    toast("Added to "+(destination==="outline"?"Chapter outline":destination==="manuscript-body"?"Manuscript":destination)+". Your text is saved on this device.");
   });
   // Copy only: the user chooses the existing ChatGPT conversation and pastes manually.
   $("ai-copy")?.addEventListener("click",async()=>{
@@ -295,7 +299,13 @@
     catch(e){toast("Select the prompt above and copy it manually.");}
   });
 
-  $("download").addEventListener("click", () => download(manuscript(), slug($("title").value || "cican-book-draft") + ".md", "text/markdown;charset=utf-8"));
+  $("download").addEventListener("click", () => {
+    const content=manuscript();
+    if(!content.trim()){toast("There is no book content to download yet.");return;}
+    const filename=slug($("title").value || "cican-book-draft")+".md";
+    download(content,filename,"text/markdown;charset=utf-8");
+    toast("Download started: "+filename+". Check your phone's Downloads folder.");
+  });
 
   const metaFields = ["subtitle","publisher","description","keywords"];
   function saveMetadata() {
