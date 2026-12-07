@@ -74,3 +74,10 @@ button{min-height:42px}
 .kdp-links small{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.5}
 .kdp-links span{position:absolute;right:14px;top:15px;color:var(--lime)}
 @media(max-width:700px){.three-step{grid-template-columns:1fr}.three-step article{min-height:0;padding:16px}.kdp-links{grid-template-columns:1fr}.step-shortcuts{display:grid;grid-template-columns:1fr}.step-shortcuts .secondary{width:100%;margin:0;min-height:46px}.sidebar .nav{font-size:11px}.sidebar .nav span{font-size:11px}.sidebar .nav.active{box-shadow:inset 0 2px var(--lime)}}
+
+.meta-note{font-size:11px;color:var(--muted)}
+.export-cards .panel{display:flex;flex-direction:column;align-items:flex-start}
+.export-cards .panel p{flex:1}
+.export-cards .primary{margin-top:12px;min-height:46px}
+@media(max-width:700px){.export-cards .primary{width:100%;min-height:48px}}
+@media print{body{background:#fff!important;color:#111!important}.layout,.sidebar,.topbar,#toast,.mobile-save{display:none!important}}
