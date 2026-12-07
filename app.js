@@ -256,10 +256,13 @@
   };
   $("ai-generate")?.addEventListener("click",()=>{
     const task=$("ai-task").value;
+    const existingOutline=$("outline").value.trim();
+    const outlineLooksLikePrompt=/^You are helping with CICAN BOOK FACTORY[\\s\\S]*?TASK:/i.test(existingOutline);
+    const safeOutline=outlineLooksLikePrompt ? "[Previous outline contains a copied CICAN prompt and has been excluded. Create a fresh outline.]" : existingOutline;
     const context=$("ai-context").value.trim()||[
       "Book title: "+$("title").value,"Author: "+$("author").value,"Target reader: "+$("bookreader").value,
       "Language: "+$("language").value,"Reader promise: "+$("promise").value,"Identified gap: "+$("gap").value,
-      "Chapter outline: "+$("outline").value,"Manuscript text: "+$("manuscript-body").value,
+      "Chapter outline: "+safeOutline,"Manuscript text: "+$("manuscript-body").value,
       task==="reader_analysis"?"Positive reader feedback: "+($("positive")?.value||""):"",
       task==="reader_analysis"?"Negative reader feedback: "+($("negative")?.value||""):""
     ].filter(Boolean).join("\n\n");
@@ -282,6 +285,9 @@
   $("ai-apply")?.addEventListener("click",()=>{
     const response=$("ai-result").value.trim();
     if(!response){toast("Paste ChatGPT's response first.");return;}
+    if(/^You are helping with CICAN BOOK FACTORY[\\s\\S]*?TASK:/i.test(response)){
+      toast("That is the CICAN prompt, not ChatGPT's answer. Paste ChatGPT's completed response instead.");return;
+    }
     if(aiDraftTask==="reader_analysis"){toast("Reader analysis is a report; copy it or save it in your notes.");return;}
     let destination="outline";
     if(aiDraftTask==="outline"){destination="outline";$("outline").value=response;}
