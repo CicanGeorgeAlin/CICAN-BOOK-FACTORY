@@ -22,12 +22,66 @@
     const site = $("marketplace").value;
     const q = encodeURIComponent(market + " Kindle book");
     const reviewsQ = encodeURIComponent(market + " book reviews");
+    const marketplaceHosts = {"Amazon.com":"www.amazon.com","Amazon.co.uk":"www.amazon.co.uk","Amazon.de":"www.amazon.de","Amazon.ie":"www.amazon.ie","Amazon.ca":"www.amazon.ca","Amazon.com.au":"www.amazon.com.au"};
+    const amazonHost = marketplaceHosts[site] || "www.amazon.com";
     const result = $("research-result");
     result.innerHTML = '<div class="panel-head"><div><h2>Research brief created</h2><p>Starting point only — external evidence has not yet been collected.</p></div><span class="pill">READY TO INVESTIGATE</span></div>' +
       '<div class="score"><span>Market</span><b>' + esc(market) + '</b></div><div class="score"><span>Target reader</span><b>' + esc(reader) + '</b></div><div class="score"><span>Marketplace</span><b>' + esc(site) + '</b></div><div class="score"><span>Format</span><b>' + esc($("booktype").value) + '</b></div>' +
-      '<p><b>Reader problem to investigate:</b> ' + esc($("problem").value || "Not specified — discover through customer feedback.") + '</p><h3>Research links</h3><p><a target="_blank" rel="noopener" href="https://www.amazon.com/s?k=' + q + '">Search Kindle books on Amazon ↗</a></p><p><a target="_blank" rel="noopener" href="https://www.google.com/search?q=' + reviewsQ + '">Find publicly accessible reader discussions ↗</a></p><div class="callout"><b>Next evidence-gathering task</b><p>Record a sample of relevant titles, current category ranks where visible, prices, review counts, recurring positive themes, recurring complaints and reader questions. Do not treat search results or rank as exact sales data.</p></div>';
+      '<p><b>Reader problem to investigate:</b> ' + esc($("problem").value || "Not specified — discover through customer feedback.") + '</p><h3>Research links</h3><p><a target="_blank" rel="noopener" href="https://" + amazonHost + "/s?k=' + q + '">Search Kindle books on Amazon ↗</a></p><p><a target="_blank" rel="noopener" href="https://www.google.com/search?q=' + reviewsQ + '">Find publicly accessible reader discussions ↗</a></p><div class="callout"><b>Next evidence-gathering task</b><p>Record a sample of relevant titles, current category ranks where visible, prices, review counts, recurring positive themes, recurring complaints and reader questions. Do not treat search results or rank as exact sales data.</p></div>';
     toast("Research brief created.");
   });
+
+  const evidenceKey = "cican-book-factory-evidence-v1";
+  let evidenceRecords = [];
+  try { evidenceRecords = JSON.parse(localStorage.getItem(evidenceKey) || "[]"); } catch(e) { evidenceRecords = []; }
+  function saveEvidence() {
+    try { localStorage.setItem(evidenceKey, JSON.stringify(evidenceRecords)); }
+    catch(e) { toast("Browser storage is full. Export your evidence and remove older records."); }
+    renderEvidence();
+  }
+  function renderEvidence() {
+    const count = $("evidence-count");
+    if (count) count.textContent = evidenceRecords.length + " RECORDS";
+    const list = $("evidence-list");
+    if (!list) return;
+    if (!evidenceRecords.length) {
+      list.innerHTML = "<p>No evidence records yet. Add a few relevant signals to build a traceable reader-needs dataset.</p>";
+      return;
+    }
+    list.innerHTML = evidenceRecords.slice().reverse().map((r, i) =>
+      '<article class="evidence-item"><div><b>' + esc(r.book || "Untitled competitor") + '</b><span class="evidence-meta">' +
+      esc(r.sentiment.toUpperCase()) + (r.rating ? " · " + esc(r.rating) + "/5" : "") + " · " + esc(r.date) +
+      '</span><p>' + esc(r.text) + '</p>' + (r.url ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">Open source ↗</a>' : '<small>Source URL not supplied</small>') +
+      '</div><button class="remove-evidence" data-remove="' + (evidenceRecords.length - 1 - i) + '" aria-label="Remove evidence record">Remove</button></article>'
+    ).join("");
+    list.querySelectorAll("[data-remove]").forEach(b => b.addEventListener("click", () => {
+      evidenceRecords.splice(Number(b.dataset.remove), 1); saveEvidence(); toast("Evidence record removed.");
+    }));
+  }
+  $("add-evidence").addEventListener("click", () => {
+    const text = $("evidence-text").value.trim();
+    const url = $("evidence-url").value.trim();
+    if (!text) { toast("Add a short excerpt or summary first."); $("evidence-text").focus(); return; }
+    if (url && !/^https?:\\/\\//i.test(url)) { toast("Enter a valid http or https source URL."); return; }
+    evidenceRecords.push({
+      book: $("evidence-book").value.trim(),
+      rating: $("evidence-rating").value,
+      sentiment: $("evidence-sentiment").value,
+      url,
+      text,
+      date: new Date().toISOString().slice(0,10)
+    });
+    $("evidence-text").value = "";
+    saveEvidence();
+    toast("Evidence record saved on this device.");
+  });
+  $("export-evidence").addEventListener("click", () => {
+    if (!evidenceRecords.length) { toast("There are no evidence records to export."); return; }
+    const rows = [["date","book","rating","sentiment","source_url","excerpt_or_summary"], ...evidenceRecords.map(r => [r.date,r.book,r.rating,r.sentiment,r.url,r.text])];
+    const csv = rows.map(row => row.map(v => '"' + String(v ?? "").replace(/"/g,'""') + '"').join(",")).join("\\r\\n");
+    download(csv, "cican-reader-evidence.csv", "text/csv;charset=utf-8");
+  });
+  renderEvidence();
 
   function analyseText(text) {
     const clean = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
@@ -45,7 +99,11 @@
   $("analyse").addEventListener("click", () => {
     const pos = $("positive").value.trim(), neg = $("negative").value.trim();
     if (!pos && !neg) { toast("Add some positive or negative reader feedback first."); return; }
-    const p = analyseText(pos), n = analyseText(neg);
+    const evidencePositive = evidenceRecords.filter(r => r.sentiment === "positive").map(r => r.text).join("\\n");
+    const evidenceNegative = evidenceRecords.filter(r => r.sentiment === "negative").map(r => r.text).join("\\n");
+    const evidenceMixed = evidenceRecords.filter(r => r.sentiment === "mixed").map(r => r.text).join("\\n");
+    const p = analyseText(pos + "\\n" + evidencePositive + "\\n" + evidenceMixed);
+    const n = analyseText(neg + "\\n" + evidenceNegative + "\\n" + evidenceMixed);
     const render = (items, empty) => items.length ? items.map(x => '<div class="score"><span>' + esc(x.name) + '</span><b>' + x.hits.length + ' matching excerpt(s)</b></div>').join("") : '<p>' + empty + '</p>';
     $("feedback-result").innerHTML = '<div class="panel-head"><div><h2>Reader insight report</h2><p>Competitor: ' + esc($("competitor").value || "Not specified") + '</p></div><span class="pill">TEXT PATTERN SCAN</span></div><h3>Positive themes to preserve</h3>' + render(p,"No recurring positive themes detected from the supplied text.") + '<h3>Negative themes to improve</h3>' + render(n,"No recurring negative themes detected from the supplied text.") + '<div class="callout"><b>Editorial interpretation required</b><p>This is a simple keyword-assisted first-pass scan, not AI interpretation or a statistically representative review study. Read each excerpt in context, group similar complaints, verify repeated patterns across a larger sample, and translate only substantiated needs into book requirements.</p></div>';
     toast("First-pass feedback scan complete.");
