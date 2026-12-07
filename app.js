@@ -310,38 +310,56 @@
   $("cloud-sync")?.addEventListener("click",syncCloud);
   initCloud();
 
-  $("ai-generate")?.addEventListener("click",async()=>{
-    if(!cloudClient){toast("Connect your AI workspace first.");return;}
-    const {data:sessionData}=await cloudClient.auth.getSession();
-    if(!sessionData.session){toast("Sign in to your cloud workspace first.");return;}
+  const taskLabels={
+    outline:"Create a detailed, original nonfiction book outline. Include a clear reader promise, chapter goals, useful examples and exercises where appropriate. Identify research gaps. Do not invent evidence.",
+    chapter:"Write the requested original book chapter for the specified reader. Be practical, clear and specific. Mark factual claims that need reliable sources. Never fabricate citations, quotations, statistics or personal experience.",
+    edit:"Edit the supplied text for clarity, structure, grammar and reader usefulness. Preserve the author's meaning. Explain important changes and flag unsupported claims.",
+    description:"Draft an accurate, compelling Amazon book description. Do not invent awards, endorsements, credentials or guaranteed outcomes.",
+    keywords:"Suggest relevant reader-search keyword phrases from the supplied book details. Do not claim search volume, ranking or sales data.",
+    reader_analysis:"Analyse only the reader feedback supplied. Separate recurring themes from isolated comments, state sample limitations, and do not claim statistical representativeness."
+  };
+  $("ai-generate")?.addEventListener("click",()=>{
     const task=$("ai-task").value;
     const context=$("ai-context").value.trim()||[
-      "Book: "+$("title").value,"Author: "+$("author").value,"Reader: "+$("bookreader").value,
-      "Reader promise: "+$("promise").value,"Gap: "+$("gap").value,"Outline: "+$("outline").value,
-      "Manuscript: "+$("manuscript-body").value
+      "Book title: "+$("title").value,"Author: "+$("author").value,"Target reader: "+$("bookreader").value,
+      "Language: "+$("language").value,"Reader promise: "+$("promise").value,"Identified gap: "+$("gap").value,
+      "Chapter outline: "+$("outline").value,"Manuscript text: "+$("manuscript-body").value,
+      task==="reader_analysis"?"Positive reader feedback: "+($("positive")?.value||""):"",
+      task==="reader_analysis"?"Negative reader feedback: "+($("negative")?.value||""):""
+    ].filter(Boolean).join("\n\n");
+    if(!context.trim()){toast("Add book details or task instructions first.");return;}
+    aiDraftTask=task;
+    aiDraftText=[
+      "You are helping with CICAN BOOK FACTORY, a reader-first publishing project.",
+      "TASK: "+taskLabels[task],
+      "EDITORIAL RULES: Be original and useful. Do not fabricate facts, sources, reviews, sales, rankings, quotations or citations. Distinguish evidence from assumptions. Mark claims that need verification. Respect copyright; do not imitate a living author's style or reproduce copyrighted source text.",
+      "OUTPUT: Return a clean, well-structured result suitable for the requested task. Use the book's stated language. Do not claim research was performed unless sources are supplied.",
+      "BOOK AND TASK CONTEXT:",
+      context
     ].join("\n\n");
-    if(!context.trim()){toast("Describe the book or task first.");return;}
-    const btn=$("ai-generate");btn.disabled=true;btn.textContent="Working…";cloudMsg("AI assistant is preparing your draft…");
-    try{
-      const {data,error}=await cloudClient.functions.invoke("book-assistant",{body:{task,context}});
-      if(error)throw error;if(!data?.text)throw new Error(data?.error||"No draft text returned.");
-      aiDraftText=data.text;aiDraftTask=task;$("ai-result").textContent=aiDraftText;$("ai-output").hidden=false;
-      $("ai-apply").disabled=task==="reader_analysis";cloudMsg("Draft ready. Review it carefully before inserting.");
-    }catch(e){cloudMsg(e.message||"AI request failed. Check Edge Function setup.");toast("AI generation failed.");}
-    finally{btn.disabled=false;btn.textContent="Generate with AI";}
+    $("ai-prompt-preview").textContent=aiDraftText;
+    $("ai-result").value="";
+    $("ai-apply").disabled=task==="reader_analysis";
+    $("ai-output").hidden=false;
+    toast("ChatGPT prompt prepared. Copy it and open ChatGPT.");
   });
   $("ai-apply")?.addEventListener("click",()=>{
-    if(!aiDraftText)return;
-    if(aiDraftTask==="outline")$("outline").value=aiDraftText;
-    else if(aiDraftTask==="chapter")$("manuscript-body").value=[$("manuscript-body").value.trim(),aiDraftText].filter(Boolean).join("\n\n");
-    else if(aiDraftTask==="edit")$("manuscript-body").value=aiDraftText;
-    else if(aiDraftTask==="description")$("description").value=aiDraftText;
-    else if(aiDraftTask==="keywords")$("keywords").value=aiDraftText;
-    else return;
+    const response=$("ai-result").value.trim();
+    if(!response){toast("Paste ChatGPT's response first.");return;}
+    if(aiDraftTask==="reader_analysis"){toast("Reader analysis is a report; copy it or save it in your notes.");return;}
+    if(aiDraftTask==="outline")$("outline").value=response;
+    else if(aiDraftTask==="chapter")$("manuscript-body").value=[$("manuscript-body").value.trim(),response].filter(Boolean).join("\n\n");
+    else if(aiDraftTask==="edit")$("manuscript-body").value=response;
+    else if(aiDraftTask==="description")$("description").value=response;
+    else if(aiDraftTask==="keywords")$("keywords").value=response;
     ["manuscript-body","outline","description","keywords"].forEach(id=>$(id)?.dispatchEvent(new Event("input",{bubbles:true})));
-    saveDraft(false);saveMetadata();toast("AI draft inserted. Review before publishing.");
+    saveDraft(false);saveMetadata();toast("Reviewed text inserted. Check it before publishing.");
   });
-  $("ai-copy")?.addEventListener("click",async()=>{if(!aiDraftText)return;try{await navigator.clipboard.writeText(aiDraftText);toast("AI draft copied.");}catch(e){toast("Select the text to copy it.");}});
+  $("ai-copy")?.addEventListener("click",async()=>{
+    if(!aiDraftText)return;
+    try{await navigator.clipboard.writeText(aiDraftText);toast("Prompt copied. Open ChatGPT and paste it.");}
+    catch(e){toast("Select the prompt above and copy it manually.");}
+  });
 
   $("download").addEventListener("click", () => download(manuscript(), slug($("title").value || "cican-book-draft") + ".md", "text/markdown;charset=utf-8"));
 
