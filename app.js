@@ -106,7 +106,7 @@
   $("export-evidence").addEventListener("click", () => {
     if (!evidenceRecords.length) { toast("There are no evidence records to export."); return; }
     const rows = [["date","book","rating","sentiment","source_url","excerpt_or_summary"], ...evidenceRecords.map(r => [r.date,r.book,r.rating,r.sentiment,r.url,r.text])];
-    const csv = rows.map(row => row.map(v => '"' + String(v ?? "").replace(/"/g,'""') + '"').join(",")).join("\\r\\n");
+    const csv = rows.map(row => row.map(v => '"' + String(v ?? "").replace(/"/g,'""') + '"').join(",")).join("\r\n");
     download(csv, "cican-reader-evidence.csv", "text/csv;charset=utf-8");
   });
   renderEvidence();
@@ -127,9 +127,9 @@
   $("analyse").addEventListener("click", () => {
     const pos = $("positive").value.trim(), neg = $("negative").value.trim();
     if (!pos && !neg) { toast("Add some positive or negative reader feedback first."); return; }
-    const evidencePositive = evidenceRecords.filter(r => r.sentiment === "positive").map(r => r.text).join("\\n");
-    const evidenceNegative = evidenceRecords.filter(r => r.sentiment === "negative").map(r => r.text).join("\\n");
-    const evidenceMixed = evidenceRecords.filter(r => r.sentiment === "mixed").map(r => r.text).join("\\n");
+    const evidencePositive = evidenceRecords.filter(r => r.sentiment === "positive").map(r => r.text).join("\n");
+    const evidenceNegative = evidenceRecords.filter(r => r.sentiment === "negative").map(r => r.text).join("\n");
+    const evidenceMixed = evidenceRecords.filter(r => r.sentiment === "mixed").map(r => r.text).join("\n");
     const p = analyseText(pos + "\\n" + evidencePositive + "\\n" + evidenceMixed);
     const n = analyseText(neg + "\\n" + evidenceNegative + "\\n" + evidenceMixed);
     const render = (items, empty) => items.length ? items.map(x => '<div class="score"><span>' + esc(x.name) + '</span><b>' + x.hits.length + ' matching excerpt(s)</b></div>').join("") : '<p>' + empty + '</p>';
@@ -180,6 +180,8 @@
     if (saved) {
       const match = saved.match(/^# (.*)$/m); if (match) $("title").value = match[1];
       const author = saved.match(/\*\*Author:\*\* (.*)/); if (author) $("author").value = author[1];
+      const target = saved.match(/\*\*Target reader:\*\* (.*)/); if (target) $("bookreader").value = target[1];
+      const language = saved.match(/\*\*Language:\*\* (.*)/); if (language) $("language").value = language[1];
       const promise = saved.split("## Reader promise\n\n")[1]?.split("\n\n## The gap")[0]; if (promise) $("promise").value = promise;
       const gap = saved.split("## The gap this book addresses\n\n")[1]?.split("\n\n## Chapter outline")[0]; if (gap) $("gap").value = gap;
       const outline = saved.split("## Chapter outline\n\n")[1]?.split("\n\n---")[0]; if (outline) $("outline").value = outline;
