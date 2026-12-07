@@ -74,7 +74,7 @@ The repository now includes a Supabase backend scaffold:
 - `supabase/functions/book-assistant/index.ts` defines an authenticated server-side writing assistant using the OpenAI Responses API.
 - `supabase/config.toml` configures the function.
 
-This backend is **not deployed or connected to the public website yet**. A Supabase project must first be created and configured. The one-time setup requires applying the SQL migration, deploying the Edge Function, and setting the private function secrets `OPENAI_API_KEY` and `OPENAI_MODEL`. The OpenAI key must only exist in Supabase Function secrets, never in this public repository or browser code.
+The website now contains Supabase connection, sign-in, cloud-sync and AI-assistant controls. The backend is **not deployed or connected until a Supabase project is configured**. A Supabase project must first be created and configured. The one-time setup requires applying the SQL migration, deploying the Edge Function, and setting the private function secrets `OPENAI_API_KEY`, `OPENAI_MODEL` and `CICAN_ALLOWED_EMAIL`. The initial Edge Function quota is limited to 30 AI requests per user per calendar month, and AI access is restricted to the approved email address. The OpenAI key must only exist in Supabase Function secrets, never in this public repository or browser code.
 
 Supabase's authenticated function and Row Level Security approach is documented at:
 - https://supabase.com/docs/guides/functions/auth
