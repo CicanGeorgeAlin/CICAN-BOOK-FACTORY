@@ -9,7 +9,7 @@ CICAN BOOK FACTORY is a reader-first Kindle publishing workspace. Its guiding pr
 - Responsive publishing dashboard
 - Market research brief builder with Amazon search links
 - Reader feedback workspace for positive and negative review excerpts
-- First-pass keyword-assisted theme scan
+- Traceable reader-feedback evidence register (book, rating, sentiment, source URL and date)\n- CSV export of collected evidence\n- First-pass keyword-assisted theme scan
 - Book specification and chapter-outline editor
 - Browser-local draft saving
 - Downloadable Markdown manuscript
@@ -19,7 +19,7 @@ CICAN BOOK FACTORY is a reader-first Kindle publishing workspace. Its guiding pr
 
 This first version is a static GitHub Pages application. It does **not** yet have a live Amazon review feed, reliable sales-volume data, an AI writing API, or EPUB/DOCX/PDF production. It must not claim that it has collected live reviews or measured sales when it has not.
 
-The first-pass feedback scan is a lightweight keyword grouping aid, not a statistically representative study or a substitute for reading reviews in context.
+The first-pass feedback scan is a lightweight keyword grouping aid, not a statistically representative study or a substitute for reading reviews in context. Evidence records are stored in the browser on the device used to enter them; they are not synced to a server.
 
 ## Planned integrations
 
