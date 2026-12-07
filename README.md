@@ -65,3 +65,24 @@ Allow a few minutes for the first deployment.
 - No promise or guarantee of sales.
 
 © CICAN BOOK FACTORY
+
+## Secure backend scaffold (not connected yet)
+
+The repository now includes a Supabase backend scaffold:
+
+- `supabase/migrations/202612070001_create_user_books.sql` creates a per-user cloud book table protected by Row Level Security.
+- `supabase/functions/book-assistant/index.ts` defines an authenticated server-side writing assistant using the OpenAI Responses API.
+- `supabase/config.toml` configures the function.
+
+This backend is **not deployed or connected to the public website yet**. A Supabase project must first be created and configured. The one-time setup requires applying the SQL migration, deploying the Edge Function, and setting the private function secrets `OPENAI_API_KEY` and `OPENAI_MODEL`. The OpenAI key must only exist in Supabase Function secrets, never in this public repository or browser code.
+
+Supabase's authenticated function and Row Level Security approach is documented at:
+- https://supabase.com/docs/guides/functions/auth
+- https://supabase.com/docs/guides/database/secure-data
+- https://supabase.com/docs/guides/functions/secrets
+
+The AI endpoint uses the OpenAI Responses API:
+- https://developers.openai.com/api/reference/resources/responses/methods/create
+- https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety
+
+OpenAI API usage is billed separately from a ChatGPT subscription. Configure usage limits before enabling AI generation.
