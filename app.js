@@ -288,26 +288,7 @@
     ["manuscript-body","outline","description","keywords"].forEach(id=>$(id)?.dispatchEvent(new Event("input",{bubbles:true})));
     saveDraft(false);saveMetadata();toast("Reviewed text inserted. Check it before publishing.");
   });
-  $("ai-copy-open")?.addEventListener("click",()=>{
-    if(!aiDraftText){toast("Prepare a prompt first.");return;}
-    // Open ChatGPT directly from this user gesture, then copy the prepared prompt.
-    window.open("https://chatgpt.com/","_blank","noopener");
-    navigator.clipboard.writeText(aiDraftText).then(
-      ()=>toast("Prompt copied. Paste it into ChatGPT, then return here with the answer."),
-      ()=>toast("ChatGPT opened. Copy the prompt manually from the box above.")
-    );
-  });
-  $("ai-paste")?.addEventListener("click",async()=>{
-    try {
-      const text=await navigator.clipboard.readText();
-      if(!text.trim()){toast("Clipboard is empty. Copy ChatGPT's answer first.");return;}
-      $("ai-result").value=text;
-      toast("Clipboard text pasted. Review it before inserting.");
-    } catch(e) {
-      toast("Clipboard access was blocked. Tap the answer box and paste manually.");
-      $("ai-result")?.focus();
-    }
-  });
+  // Copy only: the user chooses the existing ChatGPT conversation and pastes manually.
   $("ai-copy")?.addEventListener("click",async()=>{
     if(!aiDraftText)return;
     try{await navigator.clipboard.writeText(aiDraftText);toast("Prompt copied. Open ChatGPT and paste it.");}
