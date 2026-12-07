@@ -144,6 +144,7 @@
       '**Language:** ' + $("language").value + '\n\n## Reader promise\n\n' + ($("promise").value.trim() || "To be defined.") +
       '\n\n## The gap this book addresses\n\n' + ($("gap").value.trim() || "To be researched and validated.") +
       '\n\n## Chapter outline\n\n' + ($("outline").value.trim() || "Outline not yet written.") +
+      '\n\n## Manuscript\n\n' + ($("manuscript-body")?.value.trim() || "Full chapter text has not yet been added.") +
       '\n\n---\n\nDraft prepared with CICAN BOOK FACTORY. Verify facts, sources, originality and rights before publication.\n';
   }
   function saveDraft(showToast = false) {
@@ -160,6 +161,111 @@
   }
   $("save").addEventListener("click", () => saveDraft(true));
   $("download").addEventListener("click", () => download(manuscript(), slug($("title").value || "cican-book-draft") + ".md", "text/markdown;charset=utf-8"));
+
+  const metaFields = ["subtitle","publisher","description","keywords"];
+  function saveMetadata() {
+    const data = {};
+    metaFields.forEach(id => { if ($(id)) data[id] = $(id).value; });
+    try { localStorage.setItem("cican-book-factory-metadata-v1", JSON.stringify(data)); } catch(e) {}
+  }
+  try {
+    const meta = JSON.parse(localStorage.getItem("cican-book-factory-metadata-v1") || "{}");
+    metaFields.forEach(id => { if ($(id) && meta[id]) $(id).value = meta[id]; });
+  } catch(e) {}
+  metaFields.forEach(id => {
+    if ($(id)) { $(id).addEventListener("input", saveMetadata); $(id).addEventListener("change", saveMetadata); }
+  });
+
+  function fullBookText() {
+    const body = $("manuscript-body")?.value.trim() || "";
+    const title = $("title").value.trim() || "Untitled book";
+    const subtitle = $("subtitle")?.value.trim() || "";
+    const author = $("author").value.trim() || "Author to be confirmed";
+    const promise = $("promise").value.trim();
+    const gap = $("gap").value.trim();
+    const outline = $("outline").value.trim();
+    return "# " + title + (subtitle ? "\n\n" + subtitle : "") + "\n\nBy " + author +
+      (promise ? "\n\n## Reader promise\n\n" + promise : "") +
+      (gap ? "\n\n## The gap this book addresses\n\n" + gap : "") +
+      (body ? "\n\n" + body : "\n\n## Chapter outline\n\n" + (outline || "Outline not yet written.")) +
+      "\n\n---\n\nPrepared with CICAN BOOK FACTORY. Review facts, rights, originality and completeness before publication.";
+  }
+  const encoder = new TextEncoder();
+  const crcTable = (() => {
+    const table = new Uint32Array(256);
+    for (let n=0;n<256;n++) { let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1); table[n]=c>>>0; }
+    return table;
+  })();
+  function crc32(bytes) {
+    let c=0xffffffff;
+    for (const b of bytes) c=crcTable[(c^b)&255]^(c>>>8);
+    return (c^0xffffffff)>>>0;
+  }
+  function zipStore(files) {
+    const local=[], central=[]; let offset=0;
+    const u16=n=>{const a=new Uint8Array(2);new DataView(a.buffer).setUint16(0,n,true);return a;};
+    const u32=n=>{const a=new Uint8Array(4);new DataView(a.buffer).setUint32(0,n>>>0,true);return a;};
+    const join=parts=>{const size=parts.reduce((s,p)=>s+p.length,0),out=new Uint8Array(size);let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;};
+    for (const file of files) {
+      const name=encoder.encode(file.name), data=typeof file.data==="string"?encoder.encode(file.data):file.data;
+      const crc=crc32(data), flags=0x0800, method=0, time=0,date=0x0021;
+      const header=join([u32(0x04034b50),u16(20),u16(flags),u16(method),u16(time),u16(date),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),name]);
+      local.push(header,data);
+      const dir=join([u32(0x02014b50),u16(20),u16(20),u16(flags),u16(method),u16(time),u16(date),u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset),name]);
+      central.push(dir); offset+=header.length+data.length;
+    }
+    const centralBytes=join(central), localBytes=join(local);
+    const end=join([u32(0x06054b50),u16(0),u16(files.length),u16(files.length),u32(centralBytes.length),u32(localBytes.length),u16(0)]);
+    return join([localBytes,centralBytes,end]);
+  }
+  function xml(s) {
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&apos;");
+  }
+  function textBlocks(markdown, mode) {
+    return markdown.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+      const heading=line.match(/^(#{1,3})\s+(.*)$/);
+      const text=xml(line.replace(/^#{1,3}\s+/,"").replace(/\*\*/g,""));
+      if (mode==="docx") {
+        const style=heading?(heading[1].length===1?"Title":"Heading1"):"Normal";
+        return '<w:p><w:pPr><w:pStyle w:val="'+style+'"/></w:pPr><w:r><w:t xml:space="preserve">'+text+'</w:t></w:r></w:p>';
+      }
+      return heading?'<h'+Math.min(3,heading[1].length)+'>'+text+'</h'+Math.min(3,heading[1].length)+'>':'<p>'+text+'</p>';
+    }).join("");
+  }
+  function exportEpub() {
+    const title=$("title").value.trim()||"Untitled book", author=$("author").value.trim()||"Author to be confirmed";
+    const body=textBlocks(fullBookText(),"epub");
+    const files=[
+      {name:"mimetype",data:"application/epub+zip"},
+      {name:"META-INF/container.xml",data:'<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'},
+      {name:"OEBPS/content.opf",data:'<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">urn:uuid:cican-'+Date.now()+'</dc:identifier><dc:title>'+xml(title)+'</dc:title><dc:creator>'+xml(author)+'</dc:creator><dc:language>'+xml($("language").value||"en")+'</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>'},
+      {name:"OEBPS/nav.xhtml",data:'<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><h1>Contents</h1><ol><li><a href="chapter.xhtml">'+xml(title)+'</a></li></ol></nav></body></html>'},
+      {name:"OEBPS/chapter.xhtml",data:'<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>'+xml(title)+'</title><style>body{font-family:serif;line-height:1.5}p{margin:0 0 1em}h1,h2{page-break-after:avoid}</style></head><body>'+body+'</body></html>'}
+    ];
+    download(zipStore(files),slug(title)+".epub","application/epub+zip");
+  }
+  function exportDocx() {
+    const title=$("title").value.trim()||"Untitled book";
+    const body=textBlocks(fullBookText(),"docx");
+    const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>';
+    const files=[
+      {name:"[Content_Types].xml",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+      {name:"_rels/.rels",data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+      {name:"word/document.xml",data:documentXml}
+    ];
+    download(zipStore(files),slug(title)+".docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  }
+  function printPdf() {
+    const popup=window.open("","_blank");
+    if (!popup) { toast("Allow pop-ups for CICAN to create your PDF preview."); return; }
+    const title=$("title").value.trim()||"Untitled book";
+    popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>'+xml(title)+'</title><style>body{font-family:Georgia,serif;max-width:760px;margin:50px auto;padding:0 30px;color:#111;line-height:1.65}h1{font-size:28px}h2{margin-top:2em;page-break-after:avoid}p{white-space:pre-wrap}@page{size:A4;margin:22mm}@media print{body{margin:0;padding:0}}</style></head><body>'+textBlocks(fullBookText(),"epub")+'</body></html>');
+    popup.document.close(); popup.focus(); setTimeout(()=>popup.print(),500);
+  }
+  $("export-epub")?.addEventListener("click",exportEpub);
+  $("export-docx")?.addEventListener("click",exportDocx);
+  $("print-pdf")?.addEventListener("click",printPdf);
+
   function download(content, name, type) {
     const blob = new Blob([content], {type}), url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = name;
@@ -184,10 +290,11 @@
       const language = saved.match(/\*\*Language:\*\* (.*)/); if (language) $("language").value = language[1];
       const promise = saved.split("## Reader promise\n\n")[1]?.split("\n\n## The gap")[0]; if (promise) $("promise").value = promise;
       const gap = saved.split("## The gap this book addresses\n\n")[1]?.split("\n\n## Chapter outline")[0]; if (gap) $("gap").value = gap;
-      const outline = saved.split("## Chapter outline\n\n")[1]?.split("\n\n---")[0]; if (outline) $("outline").value = outline;
+      const outline = saved.split("## Chapter outline\n\n")[1]?.split("\n\n## Manuscript")[0]?.split("\n\n---")[0]; if (outline) $("outline").value = outline;
+      const body = saved.split("## Manuscript\n\n")[1]?.split("\n\n---")[0]; if (body && body !== "Full chapter text has not yet been added.") $("manuscript-body").value = body;
     }
   } catch(e) {}
-  const draftFields = ["title","author","bookreader","language","promise","gap","outline"];
+  const draftFields = ["title","author","bookreader","language","promise","gap","outline","manuscript-body"];
   draftFields.forEach(id => {
     const field = $(id);
     if (!field) return;
