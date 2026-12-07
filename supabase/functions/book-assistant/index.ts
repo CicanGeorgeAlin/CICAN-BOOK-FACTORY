@@ -18,6 +18,12 @@ export default {
     return withSupabase({ auth: "user" }, async (request, ctx) => {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
+      const allowedEmail = (Deno.env.get("CICAN_ALLOWED_EMAIL") || "").trim().toLowerCase();
+      const callerEmail = String(ctx.userClaims?.email || "").trim().toLowerCase();
+      if (!allowedEmail || callerEmail !== allowedEmail) {
+        return json({ error: "AI access is not enabled for this account. Ask the workspace owner to configure the approved account email." }, 403);
+      }
+
       const apiKey = Deno.env.get("OPENAI_API_KEY");
       const model = Deno.env.get("OPENAI_MODEL");
       if (!apiKey || !model) {
