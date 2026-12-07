@@ -10,10 +10,15 @@ CICAN BOOK FACTORY is a reader-first Kindle publishing workspace. Its guiding pr
 - Market research brief builder with Amazon search links
 - Reader feedback workspace for positive and negative review excerpts
 - Traceable reader-feedback evidence register (book, rating, sentiment, source URL and date)\n- CSV export of collected evidence\n- First-pass keyword-assisted theme scan
-- Book specification and chapter-outline editor
-- Browser-local draft saving
-- Downloadable Markdown manuscript
-- KDP quality-control checklist and publishing link
+- Full manuscript editor with automatic local saving
+- Multiple-book library with open, delete and update controls
+- JSON backup and restore for book projects and reader evidence
+- EPUB export with book metadata
+- DOCX export with Word styles
+- Print preview for saving a PDF from the phone browser
+- KDP listing metadata workspace (subtitle, publisher, description and keywords)
+- Publishing checklist that saves on the device
+- Official Amazon KDP account and help links
 
 
 ## Mobile-first use
@@ -25,11 +30,11 @@ To install it on Android:
 2. Tap **Install on phone** on the dashboard, or open Chrome's **⋮** menu and choose **Install app** / **Add to Home screen**.
 3. Launch CICAN BOOK FACTORY from the new home-screen icon. It opens in its own app-style window.
 
-The app shell can open offline after it has loaded once, but external research links and any future AI/data services require an internet connection. Drafts and evidence entered in this version remain in the browser storage on that phone; clearing browser data or changing devices can remove them. Export important work regularly until secure account-based sync is added.
+The app shell can open offline after it has loaded once, but external research links and any future AI/data services require an internet connection. Drafts, the My Books library, checklist progress and evidence entered in this version remain in browser storage on that phone; clearing browser data or changing devices can remove them. Use **Back up My Books** to download a JSON backup and **Restore backup** to bring it back on another device. This is a manual transfer, not cloud sync. Export important work regularly until secure account-based sync is added.
 
 ## Important capability boundaries
 
-This first version is a static GitHub Pages application. It does **not** yet have a live Amazon review feed, reliable sales-volume data, an AI writing API, or EPUB/DOCX/PDF production. It must not claim that it has collected live reviews or measured sales when it has not.
+This version is a static GitHub Pages application. It has local EPUB and DOCX draft export and a browser print-to-PDF workflow, but it does **not** yet have a live Amazon review feed, reliable sales-volume data, an AI writing API, or automatic cloud sync. Exported files still require editing, preview and validation before KDP submission. It must not claim that it has collected live reviews or measured sales when it has not.
 
 The first-pass feedback scan is a lightweight keyword grouping aid, not a statistically representative study or a substitute for reading reviews in context. Evidence records are stored in the browser on the device used to enter them; they are not synced to a server.
 
@@ -37,9 +42,10 @@ The first-pass feedback scan is a lightweight keyword grouping aid, not a statis
 
 1. A compliant market-data and review-research provider, with source URLs and collection dates.
 2. Secure server-side AI writing, editing and analysis. Keep API keys in server-side secrets; never commit them to this public repository.
-3. EPUB and DOCX generation plus validation and preview.
-4. Book metadata, cover brief and KDP upload checklist.
-5. Optional sales reporting from data the publisher is authorised to access.
+3. Secure account-based cloud library and synchronisation.
+4. AI writing, editing and evidence-linked research through a secure server-side integration.
+5. Strong EPUB/DOCX validation, book preview, cover studio and KDP upload checklist.
+6. Optional sales reporting from data the publisher is authorised to access.
 
 ## Deploy with GitHub Pages
 
