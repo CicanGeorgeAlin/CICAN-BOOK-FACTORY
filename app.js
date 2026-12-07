@@ -229,6 +229,105 @@
   });
   renderLibrary();
 
+  let cloudClient=null, aiDraftText="", aiDraftTask="";
+  const cloudMsg=s=>{if($("cloud-message"))$("cloud-message").textContent=s;};
+  const cloudBadge=(s,ok=false)=>{if($("cloud-status")){$("cloud-status").textContent=s;$("cloud-status").style.color=ok?"#c8f36a":"";}};
+  function initCloud(){
+    let cfg={};try{cfg=JSON.parse(localStorage.getItem("cican-book-factory-cloud-config-v1")||"{}");}catch(e){}
+    if($("supabase-url")&&cfg.url)$("supabase-url").value=cfg.url;
+    if($("supabase-key")&&cfg.key)$("supabase-key").value=cfg.key;
+    if(!cfg.url||!cfg.key||!window.supabase?.createClient){cloudBadge("NOT CONNECTED");return;}
+    try{
+      cloudClient=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+      cloudBadge("READY TO SIGN IN",true);
+      cloudClient.auth.getSession().then(({data})=>{if(data.session){cloudBadge("SIGNED IN",true);cloudMsg("Signed in as "+data.session.user.email+".");}});
+      cloudClient.auth.onAuthStateChange((_event,session)=>{cloudBadge(session?"SIGNED IN":"CONNECTED",!!session);cloudMsg(session?"Signed in as "+session.user.email+". Sync your books when ready.":"Connection saved. Sign in to sync.");});
+    }catch(e){cloudBadge("CONNECTION ERROR");cloudMsg("Check the Supabase project URL and publishable key.");}
+  }
+  $("cloud-connect")?.addEventListener("click",()=>{
+    const url=$("supabase-url").value.trim().replace(/\/$/,""),key=$("supabase-key").value.trim();
+    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)||!key){toast("Enter a valid Supabase project URL and publishable key.");return;}
+    localStorage.setItem("cican-book-factory-cloud-config-v1",JSON.stringify({url,key}));initCloud();cloudMsg("Connection saved on this phone. Sign in after backend setup.");toast("Cloud connection saved.");
+  });
+  $("cloud-signup")?.addEventListener("click",async()=>{
+    if(!cloudClient){toast("Save your Supabase connection first.");return;}
+    const email=$("cloud-email").value.trim(),password=$("cloud-password").value;
+    if(!email||password.length<8){toast("Enter your email and a password of at least 8 characters.");return;}
+    const {data,error}=await cloudClient.auth.signUp({email,password});
+    if(error){cloudMsg(error.message);return;}
+    cloudMsg(data.session?"Account created and signed in.":"Account created. Check your email for confirmation, then sign in.");
+  });
+  $("cloud-signin")?.addEventListener("click",async()=>{
+    if(!cloudClient){toast("Save your Supabase connection first.");return;}
+    const {data,error}=await cloudClient.auth.signInWithPassword({email:$("cloud-email").value.trim(),password:$("cloud-password").value});
+    if(error){cloudMsg(error.message);toast("Sign-in failed.");return;}
+    cloudBadge("SIGNED IN",true);cloudMsg("Signed in as "+data.user.email+".");toast("Cloud library connected.");
+  });
+  $("cloud-signout")?.addEventListener("click",async()=>{
+    if(!cloudClient)return;const {error}=await cloudClient.auth.signOut();
+    if(error){cloudMsg(error.message);return;}cloudBadge("CONNECTED");cloudMsg("Signed out. Your local books remain on this phone.");
+  });
+  async function syncCloud(){
+    if(!cloudClient){toast("Connect Supabase first.");return;}
+    const {data:sessionData}=await cloudClient.auth.getSession(),session=sessionData.session;
+    if(!session){toast("Sign in to your cloud library first.");return;}
+    cloudMsg("Syncing books…");
+    try{
+      for(const p of bookLibrary){
+        const record={user_id:session.user.id,title:p.name||p.title||"Untitled book",project:p};
+        const result=p.cloudId
+          ?await cloudClient.from("books").update(record).eq("id",p.cloudId).select("id,updated_at").single()
+          :await cloudClient.from("books").insert(record).select("id,updated_at").single();
+        if(result.error)throw result.error;p.cloudId=result.data.id;p.cloudUpdatedAt=result.data.updated_at;
+      }
+      const {data:remote,error}=await cloudClient.from("books").select("id,title,project,updated_at").order("updated_at",{ascending:false});
+      if(error)throw error;
+      (remote||[]).forEach(row=>{
+        const incoming={...(row.project||{}),cloudId:row.id,cloudUpdatedAt:row.updated_at,updatedAt:row.updated_at,name:row.title||"Untitled book"};
+        const i=bookLibrary.findIndex(p=>p.cloudId===row.id);
+        if(i<0)bookLibrary.push(incoming);
+        else if(new Date(row.updated_at)>new Date(bookLibrary[i].updatedAt||0))bookLibrary[i]=incoming;
+      });
+      if(!persistLibrary())throw new Error("Could not save synced books on this phone.");
+      cloudMsg("Sync complete. "+bookLibrary.length+" book(s) are in My Books.");toast("Cloud sync complete.");
+    }catch(e){cloudMsg("Sync failed: "+(e.message||"Check the migration and access policies."));toast("Cloud sync needs attention.");}
+  }
+  $("cloud-sync")?.addEventListener("click",syncCloud);
+  initCloud();
+
+  $("ai-generate")?.addEventListener("click",async()=>{
+    if(!cloudClient){toast("Connect your AI workspace first.");return;}
+    const {data:sessionData}=await cloudClient.auth.getSession();
+    if(!sessionData.session){toast("Sign in to your cloud workspace first.");return;}
+    const task=$("ai-task").value;
+    const context=$("ai-context").value.trim()||[
+      "Book: "+$("title").value,"Author: "+$("author").value,"Reader: "+$("bookreader").value,
+      "Reader promise: "+$("promise").value,"Gap: "+$("gap").value,"Outline: "+$("outline").value,
+      "Manuscript: "+$("manuscript-body").value
+    ].join("\n\n");
+    if(!context.trim()){toast("Describe the book or task first.");return;}
+    const btn=$("ai-generate");btn.disabled=true;btn.textContent="Working…";cloudMsg("AI assistant is preparing your draft…");
+    try{
+      const {data,error}=await cloudClient.functions.invoke("book-assistant",{body:{task,context}});
+      if(error)throw error;if(!data?.text)throw new Error(data?.error||"No draft text returned.");
+      aiDraftText=data.text;aiDraftTask=task;$("ai-result").textContent=aiDraftText;$("ai-output").hidden=false;
+      $("ai-apply").disabled=task==="reader_analysis";cloudMsg("Draft ready. Review it carefully before inserting.");
+    }catch(e){cloudMsg(e.message||"AI request failed. Check Edge Function setup.");toast("AI generation failed.");}
+    finally{btn.disabled=false;btn.textContent="Generate with AI";}
+  });
+  $("ai-apply")?.addEventListener("click",()=>{
+    if(!aiDraftText)return;
+    if(aiDraftTask==="outline")$("outline").value=aiDraftText;
+    else if(aiDraftTask==="chapter")$("manuscript-body").value=[$("manuscript-body").value.trim(),aiDraftText].filter(Boolean).join("\n\n");
+    else if(aiDraftTask==="edit")$("manuscript-body").value=aiDraftText;
+    else if(aiDraftTask==="description")$("description").value=aiDraftText;
+    else if(aiDraftTask==="keywords")$("keywords").value=aiDraftText;
+    else return;
+    ["manuscript-body","outline","description","keywords"].forEach(id=>$(id)?.dispatchEvent(new Event("input",{bubbles:true})));
+    saveDraft(false);saveMetadata();toast("AI draft inserted. Review before publishing.");
+  });
+  $("ai-copy")?.addEventListener("click",async()=>{if(!aiDraftText)return;try{await navigator.clipboard.writeText(aiDraftText);toast("AI draft copied.");}catch(e){toast("Select the text to copy it.");}});
+
   $("download").addEventListener("click", () => download(manuscript(), slug($("title").value || "cican-book-draft") + ".md", "text/markdown;charset=utf-8"));
 
   const metaFields = ["subtitle","publisher","description","keywords"];
