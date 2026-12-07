@@ -62,7 +62,7 @@
     const text = $("evidence-text").value.trim();
     const url = $("evidence-url").value.trim();
     if (!text) { toast("Add a short excerpt or summary first."); $("evidence-text").focus(); return; }
-    if (url && !/^https?:\\/\\//i.test(url)) { toast("Enter a valid http or https source URL."); return; }
+    if (url && !/^https?:\/\//i.test(url)) { toast("Enter a valid http or https source URL."); return; }
     evidenceRecords.push({
       book: $("evidence-book").value.trim(),
       rating: $("evidence-rating").value,
