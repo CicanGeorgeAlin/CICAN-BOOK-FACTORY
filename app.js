@@ -202,7 +202,7 @@
     if(persistLibrary()) { saveDraft(false); toast("Book saved to My Books on this phone."); }
   });
   $("backup-library")?.addEventListener("click",()=>{
-    const backup={format:"cican-book-factory-backup",version:1,createdAt:new Date().toISOString(),books:bookLibrary,evidence:evidenceRecords};
+    const backup={format:"cican-book-factory-backup",version:1,createdAt:new Date().toISOString(),books:bookLibrary,evidence:evidenceRecords,metadata:JSON.parse(localStorage.getItem("cican-book-factory-metadata-v1")||"{}"),checklist:JSON.parse(localStorage.getItem("cican-book-factory-checklist-v1")||"[]")};
     download(JSON.stringify(backup,null,2),"cican-book-factory-backup.json","application/json;charset=utf-8");
   });
   $("restore-library")?.addEventListener("click",()=>$("restore-file")?.click());
@@ -218,7 +218,7 @@
         if(index>=0)merged[index]={...merged[index],...incoming}; else merged.push(incoming);
       });
       bookLibrary=merged;
-      if(Array.isArray(data.evidence)) {
+      if(data.metadata&&typeof data.metadata==="object") { localStorage.setItem("cican-book-factory-metadata-v1",JSON.stringify(data.metadata)); metaFields.forEach(id=>{if($(id))$(id).value=data.metadata[id]||"";}); }\n      if(Array.isArray(data.checklist)) { localStorage.setItem("cican-book-factory-checklist-v1",JSON.stringify(data.checklist)); checks.forEach((box,i)=>box.checked=!!data.checklist[i]); updateChecks(); }\n      if(Array.isArray(data.evidence)) {
         const seen=new Set(evidenceRecords.map(x=>JSON.stringify(x)));
         data.evidence.forEach(x=>{const key=JSON.stringify(x);if(!seen.has(key)){evidenceRecords.push(x);seen.add(key);}});
         saveEvidence();
@@ -351,7 +351,7 @@
     $("bar").style.width = (done / checks.length * 100) + "%";
     $("count").textContent = done + " of " + checks.length + " checks complete";
   }
-  checks.forEach(x => x.addEventListener("change", updateChecks));
+  try { const savedChecks=JSON.parse(localStorage.getItem("cican-book-factory-checklist-v1")||"[]"); checks.forEach((box,i)=>box.checked=!!savedChecks[i]); } catch(e) {}\n  checks.forEach(x => x.addEventListener("change", () => { updateChecks(); try { localStorage.setItem("cican-book-factory-checklist-v1",JSON.stringify([...checks].map(box=>box.checked))); } catch(e) {} }));
   try {
     const saved = localStorage.getItem("cican-book-factory-draft");
     if (saved) {
