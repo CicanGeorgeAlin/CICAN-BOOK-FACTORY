@@ -1,0 +1,4 @@
+project_id = "cican-book-factory"
+
+[functions.book-assistant]
+verify_jwt = false
