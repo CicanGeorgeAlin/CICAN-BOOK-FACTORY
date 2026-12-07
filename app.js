@@ -288,9 +288,11 @@
     else if(aiDraftTask==="keywords"){destination="keywords";$("keywords").value=response;}
     [destination].forEach(id=>$(id)?.dispatchEvent(new Event("input",{bubbles:true})));
     saveDraft(false);saveMetadata();
-    showView("studio");
-    setTimeout(()=>{$(destination)?.scrollIntoView({behavior:"smooth",block:"center"});$(destination)?.focus();},100);
-    toast("Added to "+(destination==="outline"?"Chapter outline":destination==="manuscript-body"?"Manuscript":destination)+". Your text is saved on this device.");
+    const target=$(destination);
+    const targetView=target?.closest(".view")?.id || "studio";
+    showView(targetView);
+    setTimeout(()=>{target?.scrollIntoView({behavior:"smooth",block:"center"});target?.focus();},100);
+    toast("Added to "+(destination==="outline"?"Chapter outline":destination==="manuscript-body"?"Manuscript":destination)+". Saved on this device.");
   });
   // Copy only: the user chooses the existing ChatGPT conversation and pastes manually.
   $("ai-copy")?.addEventListener("click",async()=>{
