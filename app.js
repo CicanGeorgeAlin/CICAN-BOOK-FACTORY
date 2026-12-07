@@ -284,7 +284,7 @@
       central.push(dir); offset+=header.length+data.length;
     }
     const centralBytes=join(central), localBytes=join(local);
-    const end=join([u32(0x06054b50),u16(0),u16(files.length),u16(files.length),u32(centralBytes.length),u32(localBytes.length),u16(0)]);
+    const end=join([u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(centralBytes.length),u32(localBytes.length),u16(0)]);
     return join([localBytes,centralBytes,end]);
   }
   function xml(s) {
