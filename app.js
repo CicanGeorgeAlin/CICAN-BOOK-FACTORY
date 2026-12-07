@@ -240,6 +240,9 @@
   renderLibrary();
 
   let aiDraftText="", aiDraftTask="";
+  // Start with a clean prompt preview; generated prompts are temporary and are not saved.
+  if ($("ai-output")) $("ai-output").hidden = true;
+  if ($("ai-prompt-preview")) $("ai-prompt-preview").textContent = "";
   // Remove credentials left by the retired cloud-sync experiment.
   try { localStorage.removeItem("cican-book-factory-cloud-config-v1"); } catch(e) {}
 
