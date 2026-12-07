@@ -70,7 +70,7 @@ Allow a few minutes for the first deployment.
 
 The repository now includes a Supabase backend scaffold:
 
-- `supabase/migrations/202612070001_create_user_books.sql` creates a per-user cloud book table protected by Row Level Security.
+- `supabase/migrations/20261207130000_create_user_books.sql` creates a per-user cloud book table protected by Row Level Security.
 - `supabase/functions/book-assistant/index.ts` defines an authenticated server-side writing assistant using the OpenAI Responses API.
 - `supabase/config.toml` configures the function.
 
