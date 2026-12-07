@@ -218,7 +218,9 @@
         if(index>=0)merged[index]={...merged[index],...incoming}; else merged.push(incoming);
       });
       bookLibrary=merged;
-      if(data.metadata&&typeof data.metadata==="object") { localStorage.setItem("cican-book-factory-metadata-v1",JSON.stringify(data.metadata)); metaFields.forEach(id=>{if($(id))$(id).value=data.metadata[id]||"";}); }\n      if(Array.isArray(data.checklist)) { localStorage.setItem("cican-book-factory-checklist-v1",JSON.stringify(data.checklist)); checks.forEach((box,i)=>box.checked=!!data.checklist[i]); updateChecks(); }\n      if(Array.isArray(data.evidence)) {
+      if(data.metadata&&typeof data.metadata==="object") { localStorage.setItem("cican-book-factory-metadata-v1",JSON.stringify(data.metadata)); metaFields.forEach(id=>{if($(id))$(id).value=data.metadata[id]||"";}); }
+      if(Array.isArray(data.checklist)) { localStorage.setItem("cican-book-factory-checklist-v1",JSON.stringify(data.checklist)); checks.forEach((box,i)=>box.checked=!!data.checklist[i]); updateChecks(); }
+      if(Array.isArray(data.evidence)) {
         const seen=new Set(evidenceRecords.map(x=>JSON.stringify(x)));
         data.evidence.forEach(x=>{const key=JSON.stringify(x);if(!seen.has(key)){evidenceRecords.push(x);seen.add(key);}});
         saveEvidence();
