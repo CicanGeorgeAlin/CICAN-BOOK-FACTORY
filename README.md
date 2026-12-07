@@ -15,6 +15,18 @@ CICAN BOOK FACTORY is a reader-first Kindle publishing workspace. Its guiding pr
 - Downloadable Markdown manuscript
 - KDP quality-control checklist and publishing link
 
+
+## Mobile-first use
+
+The website is designed to work from an Android phone, including a compact bottom navigation bar, large touch targets, phone-sized editing fields and automatic local draft saving.
+
+To install it on Android:
+1. Open https://cicangeorgealin.github.io/CICAN-BOOK-FACTORY/ in Chrome.
+2. Tap **Install on phone** on the dashboard, or open Chrome's **⋮** menu and choose **Install app** / **Add to Home screen**.
+3. Launch CICAN BOOK FACTORY from the new home-screen icon. It opens in its own app-style window.
+
+The app shell can open offline after it has loaded once, but external research links and any future AI/data services require an internet connection. Drafts and evidence entered in this version remain in the browser storage on that phone; clearing browser data or changing devices can remove them. Export important work regularly until secure account-based sync is added.
+
 ## Important capability boundaries
 
 This first version is a static GitHub Pages application. It does **not** yet have a live Amazon review feed, reliable sales-volume data, an AI writing API, or EPUB/DOCX/PDF production. It must not claim that it has collected live reviews or measured sales when it has not.
