@@ -205,7 +205,7 @@
   $("save-to-library")?.addEventListener("click",()=>{
     const project=currentProject();
     const existing=bookLibrary.findIndex(p=>p.name===project.name);
-    if(existing>=0) { project.id=bookLibrary[existing].id; project.cloudId=bookLibrary[existing].cloudId; project.cloudUpdatedAt=bookLibrary[existing].cloudUpdatedAt; bookLibrary[existing]=project; }
+    if(existing>=0) { project.id=bookLibrary[existing].id; bookLibrary[existing]=project; }
     else bookLibrary.push(project);
     if(persistLibrary()) { saveDraft(false); toast("Book saved to My Books on this phone."); }
   });
@@ -240,7 +240,7 @@
   renderLibrary();
 
   let aiDraftText="", aiDraftTask="";
-  // Remove obsolete credentials left by the retired Supabase experiment.
+  // Remove credentials left by the retired cloud-sync experiment.
   try { localStorage.removeItem("cican-book-factory-cloud-config-v1"); } catch(e) {}
 
   const taskLabels={
