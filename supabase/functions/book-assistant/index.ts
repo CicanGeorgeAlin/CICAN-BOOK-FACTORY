@@ -42,6 +42,10 @@ export default {
         reader_analysis: "Analyse only the reader feedback supplied. Separate recurring themes from isolated comments, quote no more than needed, and state sample limitations. Never claim statistical representativeness."
       };
 
+      const { data: allowed, error: quotaError } = await ctx.supabase.rpc("consume_ai_quota", { p_limit: 30 });
+      if (quotaError) return json({ error: "AI usage protection is unavailable. Apply the AI usage limits migration before enabling generation." }, 503);
+      if (!allowed) return json({ error: "You have reached the initial limit of 30 AI requests this month. Try again next month or adjust the quota in your private backend configuration." }, 429);
+
       const upstream = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
