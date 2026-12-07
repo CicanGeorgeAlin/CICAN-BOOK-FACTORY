@@ -160,6 +160,75 @@
     }
   }
   $("save").addEventListener("click", () => saveDraft(true));
+
+  const libraryKey = "cican-book-factory-library-v1";
+  let bookLibrary = [];
+  try { bookLibrary = JSON.parse(localStorage.getItem(libraryKey) || "[]"); if (!Array.isArray(bookLibrary)) bookLibrary=[]; } catch(e) { bookLibrary=[]; }
+  const projectFields = ["title","author","bookreader","language","promise","gap","outline","manuscript-body","subtitle","publisher","description","keywords"];
+  function currentProject() {
+    const data={};
+    projectFields.forEach(id=>{ if ($(id)) data[id]=$(id).value; });
+    data.id = "book-" + Date.now() + "-" + Math.random().toString(36).slice(2,7);
+    data.updatedAt = new Date().toISOString();
+    data.name = data.title.trim() || "Untitled book";
+    return data;
+  }
+  function persistLibrary() {
+    try { localStorage.setItem(libraryKey,JSON.stringify(bookLibrary)); renderLibrary(); return true; }
+    catch(e) { toast("Phone storage is full. Download a backup and remove old projects."); return false; }
+  }
+  function renderLibrary() {
+    const host=$("book-library"),count=$("book-count");
+    if(!host||!count) return;
+    count.textContent=bookLibrary.length+" BOOKS";
+    if(!bookLibrary.length) { host.innerHTML="<p>No saved books yet. Save your first project here.</p>"; return; }
+    host.innerHTML=bookLibrary.slice().sort((a,b)=>(b.updatedAt||"").localeCompare(a.updatedAt||"")).map(p=>
+      '<article class="library-item"><div class="library-item-info"><b>'+esc(p.name||"Untitled book")+'</b><small>Updated '+esc((p.updatedAt||"").slice(0,10))+'</small></div><div class="library-item-actions"><button class="secondary" data-load-book="'+esc(p.id)+'">Open</button><button class="remove-evidence" data-delete-book="'+esc(p.id)+'">Delete</button></div></article>'
+    ).join("");
+    host.querySelectorAll("[data-load-book]").forEach(b=>b.addEventListener("click",()=>{
+      const project=bookLibrary.find(p=>p.id===b.dataset.loadBook); if(!project)return;
+      projectFields.forEach(id=>{if($(id))$(id).value=project[id]||"";});
+      saveDraft(false); saveMetadata(); toast("Book opened from My Books."); window.scrollTo({top:0,behavior:"smooth"});
+    }));
+    host.querySelectorAll("[data-delete-book]").forEach(b=>b.addEventListener("click",()=>{
+      const id=b.dataset.deleteBook; bookLibrary=bookLibrary.filter(p=>p.id!==id); persistLibrary(); toast("Book removed from this device.");
+    }));
+  }
+  $("save-to-library")?.addEventListener("click",()=>{
+    const project=currentProject();
+    const existing=bookLibrary.findIndex(p=>p.name===project.name);
+    if(existing>=0) { project.id=bookLibrary[existing].id; bookLibrary[existing]=project; }
+    else bookLibrary.push(project);
+    if(persistLibrary()) { saveDraft(false); toast("Book saved to My Books on this phone."); }
+  });
+  $("backup-library")?.addEventListener("click",()=>{
+    const backup={format:"cican-book-factory-backup",version:1,createdAt:new Date().toISOString(),books:bookLibrary,evidence:evidenceRecords};
+    download(JSON.stringify(backup,null,2),"cican-book-factory-backup.json","application/json;charset=utf-8");
+  });
+  $("restore-library")?.addEventListener("click",()=>$("restore-file")?.click());
+  $("restore-file")?.addEventListener("change",async event=>{
+    const file=event.target.files?.[0]; if(!file)return;
+    try {
+      const data=JSON.parse(await file.text());
+      if(data.format!=="cican-book-factory-backup"||!Array.isArray(data.books)) throw new Error("This is not a CICAN BOOK FACTORY backup.");
+      const merged=[...bookLibrary];
+      data.books.forEach(incoming=>{
+        if(!incoming||typeof incoming!=="object")return;
+        const index=merged.findIndex(p=>p.id===incoming.id||p.name===incoming.name);
+        if(index>=0)merged[index]={...merged[index],...incoming}; else merged.push(incoming);
+      });
+      bookLibrary=merged;
+      if(Array.isArray(data.evidence)) {
+        const seen=new Set(evidenceRecords.map(x=>JSON.stringify(x)));
+        data.evidence.forEach(x=>{const key=JSON.stringify(x);if(!seen.has(key)){evidenceRecords.push(x);seen.add(key);}});
+        saveEvidence();
+      }
+      persistLibrary(); toast("Backup restored. Check My Books."); 
+    } catch(error) { toast(error.message||"Could not read that backup file."); }
+    event.target.value="";
+  });
+  renderLibrary();
+
   $("download").addEventListener("click", () => download(manuscript(), slug($("title").value || "cican-book-draft") + ".md", "text/markdown;charset=utf-8"));
 
   const metaFields = ["subtitle","publisher","description","keywords"];
