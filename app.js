@@ -197,7 +197,7 @@
   $("save-to-library")?.addEventListener("click",()=>{
     const project=currentProject();
     const existing=bookLibrary.findIndex(p=>p.name===project.name);
-    if(existing>=0) { project.id=bookLibrary[existing].id; bookLibrary[existing]=project; }
+    if(existing>=0) { project.id=bookLibrary[existing].id; project.cloudId=bookLibrary[existing].cloudId; project.cloudUpdatedAt=bookLibrary[existing].cloudUpdatedAt; bookLibrary[existing]=project; }
     else bookLibrary.push(project);
     if(persistLibrary()) { saveDraft(false); toast("Book saved to My Books on this phone."); }
   });
@@ -271,25 +271,40 @@
     if(!cloudClient){toast("Connect Supabase first.");return;}
     const {data:sessionData}=await cloudClient.auth.getSession(),session=sessionData.session;
     if(!session){toast("Sign in to your cloud library first.");return;}
-    cloudMsg("Syncing books…");
+    cloudMsg("Checking cloud versions…");
     try{
-      for(const p of bookLibrary){
-        const record={user_id:session.user.id,title:p.name||p.title||"Untitled book",project:p};
-        const result=p.cloudId
-          ?await cloudClient.from("books").update(record).eq("id",p.cloudId).select("id,updated_at").single()
-          :await cloudClient.from("books").insert(record).select("id,updated_at").single();
-        if(result.error)throw result.error;p.cloudId=result.data.id;p.cloudUpdatedAt=result.data.updated_at;
-      }
       const {data:remote,error}=await cloudClient.from("books").select("id,title,project,updated_at").order("updated_at",{ascending:false});
       if(error)throw error;
+      const remoteById=new Map((remote||[]).map(row=>[row.id,row]));
+      const seen=new Set();
+      for(let i=0;i<bookLibrary.length;i++){
+        let p=bookLibrary[i],row=p.cloudId?remoteById.get(p.cloudId):null;
+        if(row){
+          seen.add(row.id);
+          const localTime=Date.parse(p.updatedAt||0),remoteTime=Date.parse(row.updated_at||0);
+          if(remoteTime>localTime){
+            p={...(row.project||{}),cloudId:row.id,cloudUpdatedAt:row.updated_at,updatedAt:row.updated_at,name:row.title||"Untitled book"};
+            bookLibrary[i]=p;
+          }else{
+            const saved=await cloudClient.from("books").update({title:p.name||p.title||"Untitled book",project:p}).eq("id",row.id).select("id,updated_at").single();
+            if(saved.error)throw saved.error;
+            p.cloudUpdatedAt=saved.data.updated_at;p.updatedAt=saved.data.updated_at;
+          }
+        }else{
+          const created=await cloudClient.from("books").insert({user_id:session.user.id,title:p.name||p.title||"Untitled book",project:p}).select("id,updated_at").single();
+          if(created.error)throw created.error;
+          p.cloudId=created.data.id;p.cloudUpdatedAt=created.data.updated_at;p.updatedAt=created.data.updated_at;
+          bookLibrary[i]=p;seen.add(p.cloudId);
+        }
+      }
       (remote||[]).forEach(row=>{
+        if(seen.has(row.id))return;
         const incoming={...(row.project||{}),cloudId:row.id,cloudUpdatedAt:row.updated_at,updatedAt:row.updated_at,name:row.title||"Untitled book"};
-        const i=bookLibrary.findIndex(p=>p.cloudId===row.id);
-        if(i<0)bookLibrary.push(incoming);
-        else if(new Date(row.updated_at)>new Date(bookLibrary[i].updatedAt||0))bookLibrary[i]=incoming;
+        bookLibrary.push(incoming);
       });
       if(!persistLibrary())throw new Error("Could not save synced books on this phone.");
-      cloudMsg("Sync complete. "+bookLibrary.length+" book(s) are in My Books.");toast("Cloud sync complete.");
+      cloudMsg("Sync complete. Your newest saved version is now in My Books.");
+      toast("Cloud sync complete.");
     }catch(e){cloudMsg("Sync failed: "+(e.message||"Check the migration and access policies."));toast("Cloud sync needs attention.");}
   }
   $("cloud-sync")?.addEventListener("click",syncCloud);
