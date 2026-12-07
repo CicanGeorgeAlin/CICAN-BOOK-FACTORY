@@ -118,10 +118,19 @@
       '\n\n## Chapter outline\n\n' + ($("outline").value.trim() || "Outline not yet written.") +
       '\n\n---\n\nDraft prepared with CICAN BOOK FACTORY. Verify facts, sources, originality and rights before publication.\n';
   }
-  $("save").addEventListener("click", () => {
-    try { localStorage.setItem("cican-book-factory-draft", manuscript()); toast("Draft saved in this browser."); }
-    catch(e) { toast("Could not save draft in this browser."); }
-  });
+  function saveDraft(showToast = false) {
+    try {
+      localStorage.setItem("cican-book-factory-draft", manuscript());
+      const status = $("mobile-save");
+      if (status) { status.textContent = "Saved on this device"; status.classList.add("show"); }
+      if (showToast) toast("Draft saved on this device.");
+    } catch(e) {
+      const status = $("mobile-save");
+      if (status) { status.textContent = "Save failed — export your draft"; status.classList.add("show"); }
+      if (showToast) toast("Could not save draft in this browser.");
+    }
+  }
+  $("save").addEventListener("click", () => saveDraft(true));
   $("download").addEventListener("click", () => download(manuscript(), slug($("title").value || "cican-book-draft") + ".md", "text/markdown;charset=utf-8"));
   function download(content, name, type) {
     const blob = new Blob([content], {type}), url = URL.createObjectURL(blob);
@@ -148,4 +157,21 @@
       const outline = saved.split("## Chapter outline\n\n")[1]?.split("\n\n---")[0]; if (outline) $("outline").value = outline;
     }
   } catch(e) {}
+  const draftFields = ["title","author","bookreader","language","promise","gap","outline"];
+  draftFields.forEach(id => {
+    const field = $(id);
+    if (!field) return;
+    field.addEventListener("input", () => {
+      clearTimeout(window.__cicanAutoSave);
+      const status = $("mobile-save");
+      if (status) { status.textContent = "Saving draft…"; status.classList.add("show"); }
+      window.__cicanAutoSave = setTimeout(() => saveDraft(false), 500);
+    });
+    field.addEventListener("change", () => saveDraft(false));
+  });
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
 })();
