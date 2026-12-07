@@ -485,7 +485,8 @@
     $("bar").style.width = (done / checks.length * 100) + "%";
     $("count").textContent = done + " of " + checks.length + " checks complete";
   }
-  try { const savedChecks=JSON.parse(localStorage.getItem("cican-book-factory-checklist-v1")||"[]"); checks.forEach((box,i)=>box.checked=!!savedChecks[i]); } catch(e) {}\n  checks.forEach(x => x.addEventListener("change", () => { updateChecks(); try { localStorage.setItem("cican-book-factory-checklist-v1",JSON.stringify([...checks].map(box=>box.checked))); } catch(e) {} }));
+  try { const savedChecks=JSON.parse(localStorage.getItem("cican-book-factory-checklist-v1")||"[]"); checks.forEach((box,i)=>box.checked=!!savedChecks[i]); } catch(e) {}
+  checks.forEach(x => x.addEventListener("change", () => { updateChecks(); try { localStorage.setItem("cican-book-factory-checklist-v1",JSON.stringify([...checks].map(box=>box.checked))); } catch(e) {} }));
   try {
     const saved = localStorage.getItem("cican-book-factory-draft");
     if (saved) {
