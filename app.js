@@ -40,8 +40,16 @@
     $("crumb").textContent = active ? active.innerText.trim().replace(/^\S+\s*/, "") : id;
     window.scrollTo({top:0,behavior:"smooth"});
   }
-  document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
-  document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => showView(b.dataset.go)));
+  // One delegated navigation handler covers the fixed mobile bar, desktop sidebar,
+  // overview shortcuts and in-page step links, including dynamically rendered controls.
+  document.addEventListener("click", event => {
+    const trigger = event.target.closest("[data-view], [data-go]");
+    if (!trigger) return;
+    const target = trigger.dataset.view || trigger.dataset.go;
+    if (!target || !document.getElementById(target)?.classList.contains("view")) return;
+    event.preventDefault();
+    showView(target);
+  });
 
   $("research").addEventListener("click", () => {
     const market = $("market").value.trim();
