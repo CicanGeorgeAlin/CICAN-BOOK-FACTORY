@@ -138,8 +138,8 @@
     const evidencePositive = evidenceRecords.filter(r => r.sentiment === "positive").map(r => r.text).join("\n");
     const evidenceNegative = evidenceRecords.filter(r => r.sentiment === "negative").map(r => r.text).join("\n");
     const evidenceMixed = evidenceRecords.filter(r => r.sentiment === "mixed").map(r => r.text).join("\n");
-    const p = analyseText(pos + "\\n" + evidencePositive + "\\n" + evidenceMixed);
-    const n = analyseText(neg + "\\n" + evidenceNegative + "\\n" + evidenceMixed);
+    const p = analyseText(pos + "\n" + evidencePositive + "\n" + evidenceMixed);
+    const n = analyseText(neg + "\n" + evidenceNegative + "\n" + evidenceMixed);
     const render = (items, empty) => items.length ? items.map(x => '<div class="score"><span>' + esc(x.name) + '</span><b>' + x.hits.length + ' matching excerpt(s)</b></div>').join("") : '<p>' + empty + '</p>';
     $("feedback-result").innerHTML = '<div class="panel-head"><div><h2>Reader insight report</h2><p>Competitor: ' + esc($("competitor").value || "Not specified") + '</p></div><span class="pill">TEXT PATTERN SCAN</span></div><h3>Positive themes to preserve</h3>' + render(p,"No recurring positive themes detected from the supplied text.") + '<h3>Negative themes to improve</h3>' + render(n,"No recurring negative themes detected from the supplied text.") + '<div class="callout"><b>Editorial interpretation required</b><p>This is a simple keyword-assisted first-pass scan, not AI interpretation or a statistically representative review study. Read each excerpt in context, group similar complaints, verify repeated patterns across a larger sample, and translate only substantiated needs into book requirements.</p></div>';
     toast("First-pass feedback scan complete.");
@@ -239,86 +239,9 @@
   });
   renderLibrary();
 
-  let cloudClient=null, aiDraftText="", aiDraftTask="";
-  const cloudMsg=s=>{if($("cloud-message"))$("cloud-message").textContent=s;};
-  const cloudBadge=(s,ok=false)=>{if($("cloud-status")){$("cloud-status").textContent=s;$("cloud-status").style.color=ok?"#c8f36a":"";}};
-  function initCloud(){
-    let cfg={};try{cfg=JSON.parse(localStorage.getItem("cican-book-factory-cloud-config-v1")||"{}");}catch(e){}
-    if($("supabase-url")&&cfg.url)$("supabase-url").value=cfg.url;
-    if($("supabase-key")&&cfg.key)$("supabase-key").value=cfg.key;
-    if(!cfg.url||!cfg.key||!window.supabase?.createClient){cloudBadge("NOT CONNECTED");return;}
-    try{
-      cloudClient=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-      cloudBadge("READY TO SIGN IN",true);
-      cloudClient.auth.getSession().then(({data})=>{if(data.session){cloudBadge("SIGNED IN",true);cloudMsg("Signed in as "+data.session.user.email+".");}});
-      cloudClient.auth.onAuthStateChange((_event,session)=>{cloudBadge(session?"SIGNED IN":"CONNECTED",!!session);cloudMsg(session?"Signed in as "+session.user.email+". Sync your books when ready.":"Connection saved. Sign in to sync.");});
-    }catch(e){cloudBadge("CONNECTION ERROR");cloudMsg("Check the Supabase project URL and publishable key.");}
-  }
-  $("cloud-connect")?.addEventListener("click",()=>{
-    const url=$("supabase-url").value.trim().replace(/\/$/,""),key=$("supabase-key").value.trim();
-    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)||!key){toast("Enter a valid Supabase project URL and publishable key.");return;}
-    localStorage.setItem("cican-book-factory-cloud-config-v1",JSON.stringify({url,key}));initCloud();cloudMsg("Connection saved on this phone. Sign in after backend setup.");toast("Cloud connection saved.");
-  });
-  $("cloud-signup")?.addEventListener("click",async()=>{
-    if(!cloudClient){toast("Save your Supabase connection first.");return;}
-    const email=$("cloud-email").value.trim(),password=$("cloud-password").value;
-    if(!email||password.length<8){toast("Enter your email and a password of at least 8 characters.");return;}
-    const {data,error}=await cloudClient.auth.signUp({email,password});
-    if(error){cloudMsg(error.message);return;}
-    cloudMsg(data.session?"Account created and signed in.":"Account created. Check your email for confirmation, then sign in.");
-  });
-  $("cloud-signin")?.addEventListener("click",async()=>{
-    if(!cloudClient){toast("Save your Supabase connection first.");return;}
-    const {data,error}=await cloudClient.auth.signInWithPassword({email:$("cloud-email").value.trim(),password:$("cloud-password").value});
-    if(error){cloudMsg(error.message);toast("Sign-in failed.");return;}
-    cloudBadge("SIGNED IN",true);cloudMsg("Signed in as "+data.user.email+".");toast("Cloud library connected.");
-  });
-  $("cloud-signout")?.addEventListener("click",async()=>{
-    if(!cloudClient)return;const {error}=await cloudClient.auth.signOut();
-    if(error){cloudMsg(error.message);return;}cloudBadge("CONNECTED");cloudMsg("Signed out. Your local books remain on this phone.");
-  });
-  async function syncCloud(){
-    if(!cloudClient){toast("Connect Supabase first.");return;}
-    const {data:sessionData}=await cloudClient.auth.getSession(),session=sessionData.session;
-    if(!session){toast("Sign in to your cloud library first.");return;}
-    cloudMsg("Checking cloud versions…");
-    try{
-      const {data:remote,error}=await cloudClient.from("books").select("id,title,project,updated_at").order("updated_at",{ascending:false});
-      if(error)throw error;
-      const remoteById=new Map((remote||[]).map(row=>[row.id,row]));
-      const seen=new Set();
-      for(let i=0;i<bookLibrary.length;i++){
-        let p=bookLibrary[i],row=p.cloudId?remoteById.get(p.cloudId):null;
-        if(row){
-          seen.add(row.id);
-          const localTime=Date.parse(p.updatedAt||0),remoteTime=Date.parse(row.updated_at||0);
-          if(remoteTime>localTime){
-            p={...(row.project||{}),cloudId:row.id,cloudUpdatedAt:row.updated_at,updatedAt:row.updated_at,name:row.title||"Untitled book"};
-            bookLibrary[i]=p;
-          }else{
-            const saved=await cloudClient.from("books").update({title:p.name||p.title||"Untitled book",project:p}).eq("id",row.id).select("id,updated_at").single();
-            if(saved.error)throw saved.error;
-            p.cloudUpdatedAt=saved.data.updated_at;p.updatedAt=saved.data.updated_at;
-          }
-        }else{
-          const created=await cloudClient.from("books").insert({user_id:session.user.id,title:p.name||p.title||"Untitled book",project:p}).select("id,updated_at").single();
-          if(created.error)throw created.error;
-          p.cloudId=created.data.id;p.cloudUpdatedAt=created.data.updated_at;p.updatedAt=created.data.updated_at;
-          bookLibrary[i]=p;seen.add(p.cloudId);
-        }
-      }
-      (remote||[]).forEach(row=>{
-        if(seen.has(row.id))return;
-        const incoming={...(row.project||{}),cloudId:row.id,cloudUpdatedAt:row.updated_at,updatedAt:row.updated_at,name:row.title||"Untitled book"};
-        bookLibrary.push(incoming);
-      });
-      if(!persistLibrary())throw new Error("Could not save synced books on this phone.");
-      cloudMsg("Sync complete. Your newest saved version is now in My Books.");
-      toast("Cloud sync complete.");
-    }catch(e){cloudMsg("Sync failed: "+(e.message||"Check the migration and access policies."));toast("Cloud sync needs attention.");}
-  }
-  $("cloud-sync")?.addEventListener("click",syncCloud);
-  initCloud();
+  let aiDraftText="", aiDraftTask="";
+  // Remove obsolete credentials left by the retired Supabase experiment.
+  try { localStorage.removeItem("cican-book-factory-cloud-config-v1"); } catch(e) {}
 
   const taskLabels={
     outline:"Create a detailed, original nonfiction book outline. Include a clear reader promise, chapter goals, useful examples and exercises where appropriate. Identify research gaps. Do not invent evidence.",
@@ -482,7 +405,7 @@
   function download(content, name, type) {
     const blob = new Blob([content], {type}), url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = name;
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60000);
     toast("Your file is ready.");
   }
   function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "cican-book"; }
@@ -494,6 +417,7 @@
     $("count").textContent = done + " of " + checks.length + " checks complete";
   }
   try { const savedChecks=JSON.parse(localStorage.getItem("cican-book-factory-checklist-v1")||"[]"); checks.forEach((box,i)=>box.checked=!!savedChecks[i]); } catch(e) {}
+  updateChecks();
   checks.forEach(x => x.addEventListener("change", () => { updateChecks(); try { localStorage.setItem("cican-book-factory-checklist-v1",JSON.stringify([...checks].map(box=>box.checked))); } catch(e) {} }));
   try {
     const saved = localStorage.getItem("cican-book-factory-draft");
