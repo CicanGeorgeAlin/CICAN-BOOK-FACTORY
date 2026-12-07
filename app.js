@@ -5,6 +5,34 @@
     el.textContent = message; el.classList.add("show");
     clearTimeout(window.__cicanToast); window.__cicanToast = setTimeout(() => el.classList.remove("show"), 2600);
   };
+  let installPrompt = null;
+  const installButton = $("install-app");
+  if (installButton) {
+    installButton.addEventListener("click", async () => {
+      if (installPrompt) {
+        installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        toast(choice.outcome === "accepted" ? "CICAN BOOK FACTORY installation started." : "You can install it later from your browser menu.");
+        installPrompt = null;
+      } else {
+        toast("In Chrome, open ⋮ and choose Add to Home screen or Install app.");
+      }
+    });
+    if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone) {
+      installButton.textContent = "Installed on this phone ✓";
+      installButton.disabled = true;
+    }
+  }
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    installPrompt = event;
+    if (installButton) installButton.textContent = "Install CICAN app ↥";
+  });
+  window.addEventListener("appinstalled", () => {
+    if (installButton) { installButton.textContent = "Installed on this phone ✓"; installButton.disabled = true; }
+    toast("CICAN BOOK FACTORY is installed.");
+  });
+
   function showView(id) {
     document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === id));
     document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b.dataset.view === id));
