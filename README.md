@@ -86,3 +86,10 @@ The AI endpoint uses the OpenAI Responses API:
 - https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety
 
 OpenAI API usage is billed separately from a ChatGPT subscription. Configure usage limits before enabling AI generation.
+
+
+## Zero paid API policy
+
+CICAN BOOK FACTORY is designed to work without paid AI API credentials or automatic metered AI calls. The Create workspace prepares task-specific prompts that the publisher can copy into their existing ChatGPT account, then paste reviewed responses back into the book. ChatGPT availability and usage limits depend on the user's own plan. No OpenAI API key is required or requested.
+
+Supabase cloud storage and authentication are optional and remain subject to the Supabase Free plan quotas and policies. The deployed `book-assistant` Edge Function is not used by the website's no-API workflow; do not add OpenAI API secrets or invoke it. The `ai_usage` table and quota function are dormant and are not book-count limits. Existing local book creation, exports and publishing checklists do not have a 30-book cap.
