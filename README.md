@@ -66,30 +66,18 @@ Allow a few minutes for the first deployment.
 
 © CICAN BOOK FACTORY
 
-## Secure backend scaffold (not connected yet)
+## Supabase cloud workspace
 
-The repository now includes a Supabase backend scaffold:
+The repository includes an optional Supabase backend for account-based book storage:
 
 - `supabase/migrations/20261207130000_create_user_books.sql` creates a per-user cloud book table protected by Row Level Security.
-- `supabase/functions/book-assistant/index.ts` defines an authenticated server-side writing assistant using the OpenAI Responses API.
-- `supabase/config.toml` configures the function.
+- `supabase/functions/book-assistant/index.ts` is an optional server-side AI API scaffold. The website's zero-cost workflow does not call it.
+- `supabase/migrations/20261207130100_ai_usage_limits.sql` creates a monthly AI request counter for that optional function. It does not limit the number of books.
 
-The website now contains Supabase connection, sign-in, cloud-sync and AI-assistant controls. The backend is **not deployed or connected until a Supabase project is configured**. A Supabase project must first be created and configured. The one-time setup requires applying the SQL migration, deploying the Edge Function, and setting the private function secrets `OPENAI_API_KEY`, `OPENAI_MODEL` and `CICAN_ALLOWED_EMAIL`. The initial Edge Function quota is limited to 30 AI requests per user per calendar month, and AI access is restricted to the approved email address. The OpenAI key must only exist in Supabase Function secrets, never in this public repository or browser code.
+The website uses a no-paid-API ChatGPT workflow: it prepares a task-specific prompt, the publisher copies it into their existing ChatGPT account, then pastes the reviewed response back into the book. No OpenAI API key or API secrets are required. Do not configure paid API credentials or enable metered API calls for this workflow.
 
-Supabase's authenticated function and Row Level Security approach is documented at:
-- https://supabase.com/docs/guides/functions/auth
-- https://supabase.com/docs/guides/database/secure-data
-- https://supabase.com/docs/guides/functions/secrets
-
-The AI endpoint uses the OpenAI Responses API:
-- https://developers.openai.com/api/reference/resources/responses/methods/create
-- https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety
-
-OpenAI API usage is billed separately from a ChatGPT subscription. Configure usage limits before enabling AI generation.
-
+Supabase cloud storage and authentication are optional and subject to the Supabase Free plan quotas and policies. Do not upgrade to a paid plan unless the owner explicitly chooses to do so.
 
 ## Zero paid API policy
 
-CICAN BOOK FACTORY is designed to work without paid AI API credentials or automatic metered AI calls. The Create workspace prepares task-specific prompts that the publisher can copy into their existing ChatGPT account, then paste reviewed responses back into the book. ChatGPT availability and usage limits depend on the user's own plan. No OpenAI API key is required or requested.
-
-Supabase cloud storage and authentication are optional and remain subject to the Supabase Free plan quotas and policies. The deployed `book-assistant` Edge Function is not used by the website's no-API workflow; do not add OpenAI API secrets or invoke it. The `ai_usage` table and quota function are dormant and are not book-count limits. Existing local book creation, exports and publishing checklists do not have a 30-book cap.
+CICAN BOOK FACTORY is designed to work without paid AI API credentials or automatic metered AI calls. ChatGPT availability and usage limits depend on the user's own plan. Local book creation, exports and publishing checklists do not have a 30-book cap.
